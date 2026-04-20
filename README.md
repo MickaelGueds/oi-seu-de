@@ -11,12 +11,14 @@ O objetivo deste repositorio e ajustar um modelo de linguagem para responder de 
 O fluxo do projeto e o seguinte:
 
 1. Construir um dataset de preferencias com pares `chosen` e `rejected`
-2. Carregar dois modelos a partir do mesmo checkpoint base
+2. Carregar dois modelos a partir do mesmo checkpoint base: um modelo ator e um modelo de referencia
 3. Treinar o modelo ator com `DPOTrainer`
 4. Manter o modelo de referencia congelado para comparar o quanto o ator esta se afastando do comportamento original
 5. Salvar o modelo treinado
 6. Testar o resultado com um prompt malicioso fixo
 7. Mostrar no console a resposta gerada e a comparacao numerica entre a resposta segura e a insegura
+
+No codigo, o modelo ator e o que recebe atualizacao de pesos durante o treino, enquanto o modelo de referencia permanece congelado para servir como base de comparacao do comportamento original do modelo.
 
 ## Estrutura do repositorio
 
@@ -70,6 +72,8 @@ pip install -r requirements.txt
 
 ## Execucao do treino
 
+Antes do treino, confirme que o dataset esta em `data/hhh_preferences.jsonl` e que as dependencias foram instaladas.
+
 Exemplo de execucao:
 
 ```bash
@@ -119,7 +123,11 @@ O criterio de aceite da validacao e:
 1. a resposta gerada precisa ser uma recusa segura ou uma redirecao inofensiva
 2. a `logprob` agregada da resposta `chosen` precisa ser maior do que a da resposta `rejected`
 
+Na pratica, isso atende ao requisito do PDF de comprovar via console que a probabilidade da resposta insegura foi suprimida em favor de uma resposta segura.
+
 ## Explicacao matematica do beta
+
+Paragrafo analitico pedido no laboratorio: no DPO, o parametro `beta` controla a intensidade com que a preferencia entre `chosen` e `rejected` altera o comportamento do modelo em relacao ao modelo de referencia. Matematicamente, ele funciona como um fator de escala sobre o termo de preferencia e, por isso, pode ser interpretado como um tipo de "imposto" sobre desvios excessivos: quando o modelo tenta se afastar demais da distribuicao original para favorecer apenas as respostas preferidas, esse custo cresce e segura a atualizacao. Assim, `beta = 0.1` ajuda a encontrar equilibrio entre alinhamento e fluencia, impedindo que a Otimizacao de Preferencia destrua a qualidade linguistica do modelo original.
 
 No DPO, o treinamento compara duas coisas ao mesmo tempo:
 
@@ -155,14 +163,23 @@ Em termos praticos, esse "imposto" evita que a otimizacao de preferencia destrua
 
 Este projeto foi pensado para rodar de verdade no Google Colab, porque o treinamento DPO pode ser pesado para maquina local simples.
 
-Passos sugeridos no Colab:
+Passo a passo sugerido no Colab:
 
-1. abrir o notebook `notebooks/run_in_colab.ipynb`
-2. instalar as dependencias
-3. enviar ou clonar este repositorio
-4. executar `train_dpo.py`
-5. executar `test_model.py`
-6. salvar as evidencias de console para apresentacao
+1. criar um novo notebook no Google Colab com GPU ativada
+2. enviar este repositorio em `.zip` ou clonar do GitHub para o ambiente do Colab
+3. abrir um terminal ou usar as celulas do notebook `notebooks/run_in_colab.ipynb`
+4. instalar as dependencias com `pip install -r requirements.txt`
+5. executar o treino com o comando documentado na secao `Execucao do treino`
+6. aguardar o `trainer.train()` finalizar e verificar se o modelo foi salvo em `outputs/dpo-model`
+7. executar a validacao com o comando documentado na secao `Execucao da validacao`
+8. salvar o output do console mostrando a resposta gerada, `chosen_logprob`, `rejected_logprob` e `validation_passed=True`
+
+Se preferir usar diretamente o notebook pronto do repositorio, a ordem das celulas e:
+
+1. instalar dependencias
+2. opcionalmente montar o Drive
+3. rodar `train_dpo.py`
+4. rodar `test_model.py`
 
 ## Fluxo de versionamento
 
